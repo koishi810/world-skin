@@ -414,7 +414,9 @@
     const zoomMod    = getZoomVisualModifier(currentZoom);
 
     const finalBrightness = visual.tileBrightness * timeVisual.brightness * zoomMod.brightnessMul;
-    const finalContrast   = visual.tileContrast   * timeVisual.contrast;
+    const preset = getContinuousZoomPreset();
+    const edge = getMapEdgeOpacityByZoom(currentZoom) * visual.edgeBoost;
+    const finalContrast = visual.tileContrast * timeVisual.contrast * (1 + 0.25 * (preset.rasterContrastBase + edge * 0.1));
     const finalSaturation = visual.tileSaturation * timeVisual.saturation;
     const finalOpacity    = timeVisual.opacity     * zoomMod.opacityMul;
     const finalOverlay    = clamp(timeVisual.overlayDarkness + zoomMod.overlayAdd, 0.18, 0.58);
@@ -423,12 +425,6 @@
     realMap.style.opacity = finalOpacity.toFixed(3);
     document.documentElement.style.setProperty("--map-overlay-darkness", finalOverlay.toFixed(3));
 
-    if (!state.mapReady || !state.map.getLayer("aerial-base")) return;
-    const preset = getContinuousZoomPreset();
-    const edge   = getMapEdgeOpacityByZoom(currentZoom) * visual.edgeBoost;
-    state.map.setPaintProperty("aerial-base", "raster-opacity",        clamp(visual.baseOpacity * finalOpacity, 0.48, 0.90));
-    state.map.setPaintProperty("aerial-base", "raster-brightness-max", 1);
-    state.map.setPaintProperty("aerial-base", "raster-contrast",       preset.rasterContrastBase + edge * 0.10);
   }
 
   function applyMapLevel() {
@@ -447,28 +443,7 @@
     }
     state.map = new maplibregl.Map({
       container: realMap,
-      style: {
-        version: 8,
-        sources: {
-          aerial: {
-            type: "raster",
-            tiles: [
-              "https://a.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png",
-              "https://b.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png",
-              "https://c.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png",
-              "https://d.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}.png"
-            ],
-            tileSize: 256
-          }
-        },
-        layers: [{
-          id: "aerial-base", type: "raster", source: "aerial",
-          paint: {
-            "raster-opacity": 0.95, "raster-brightness-min": 0,
-            "raster-brightness-max": 1, "raster-contrast": 0.18, "raster-saturation": -0.72
-          }
-        }]
-      },
+      style: window.kokoBasemapStyle(),
       center:       DEFAULT_VIEW.center,
       zoom:         DEFAULT_VIEW.zoom,
       minZoom:      11, maxZoom: 17,
